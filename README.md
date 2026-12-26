@@ -70,7 +70,7 @@ Nothing is deleted automatically. To free space, select **Delete** on a version 
 
 ## Where files are kept
 
-Everything is in `%LocalAppData%\JedsDead\HellForgeDownloadManager`, separate for each installation: links, backups and
+Everything is in `%LocalAppData%\<username>\HellForgeDownloadManager`, separate for each installation: links, backups and
 the log. The log leaves out keys and signed download links.
 
 Earlier versions are in `installations\<installation>\backups\<mod>`, as the original ZIPs. **Open folder** on the
@@ -84,19 +84,7 @@ You need the .NET 10 SDK. Run this in this folder to test the app and compile it
 powershell -ExecutionPolicy Bypass -File Build-Exe.ps1
 ```
 
-The result is `bin\HellForgeDownloadManager.exe`. It needs no .NET and no other files, so you can move it anywhere.
-Close the app before you build again.
-
-- To share the app, add `-Zip`. This also makes `bin\HellForge Download Manager <version>.zip`, with a
-  [README for players](package/README.txt) and the licences of the included libraries.
-- Raise the version in `Directory.Build.props` before you share a new build.
-- To run the tests alone, use `dotnet run --project tests`. To build without them, add `-SkipTests`.
-- To change the icon, edit and run `Build-Icon.ps1`, then build again.
-- Set `HFDM_TEST_HELLFORGE` to a HellForge installation to test against its real CLI. The test copies the program and
-  leaves that installation unchanged.
-- Set `HFDM_TEST_PICTURES` to a folder to keep pictures of the windows.
-
-Personal API keys are for private testing. Register the app with Nexus Mods before a public release, as its
+Personal API keys are for private testing.
 [API policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) asks.
 
 ## Licence
