@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+# credentials never belong here
+.env
+*.key
