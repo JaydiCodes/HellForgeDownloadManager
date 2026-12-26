@@ -123,6 +123,31 @@ public sealed class FilePrompt : Prompt<FileAnswer>
     }
 }
 
+// Marks a mod as not managed on Nexus, with the address of its own page if it has one.
+public sealed class OffNexusPrompt : Prompt<OffNexusMod>
+{
+    string url, problem = "";
+
+    public string AcceptLabel { get; }
+    public Command Accept { get; }
+
+    public OffNexusPrompt(ModRow row) : base(row.BelongsAside ? $"Page of {row.Name}" : $"Set {row.Name} aside?")
+    {
+        // the mod may name its own page
+        url = (row.IsOffNexus ? row.PageUrl : NexusLinks.ModIdOf(row.Mod.Mod.Url) == null ? row.Mod.Mod.Url : null) ?? "";
+        AcceptLabel = row.BelongsAside ? "Save" : "Move mod";
+        Accept = new(() =>
+        {
+            var page = WebLinks.Of(Url);
+            if (page == null && !string.IsNullOrWhiteSpace(Url)) Problem = "That is not a web address. Paste one such as https://example.com/my-mod, or leave it empty.";
+            else Close(new(row.Id, page));
+        });
+    }
+
+    public string Url { get => url; set => Set(ref url, value); }
+    public string Problem { get => problem; private set => Set(ref problem, value); }
+}
+
 public sealed record Suggestion(string Name, Command Use);
 
 // The browser step of an account without direct downloads.

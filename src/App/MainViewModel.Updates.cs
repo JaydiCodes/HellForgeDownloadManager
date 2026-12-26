@@ -7,12 +7,38 @@ public sealed partial class MainViewModel
 {
     public Task ActAsync(ModRow row) => FlowAsync("", () => row.Check?.Status switch
     {
+        _ when row.OpensPage => OpenPageAsync(row),
         null when row.Mod.CanWatch => LinkFlowAsync(row, []),
         CheckStatus.UpdateAvailable => row.Mod.CanWatch ? GetByHandAsync(row, row.Check.Target!) : UpdateManyAsync([row]),
         CheckStatus.ReviewFiles => ReviewAsync(row),
         CheckStatus.NeedsLink or CheckStatus.ChooseFile => LinkFlowAsync(row, row.Check.Candidates),
         _ => Task.CompletedTask
     });
+
+    Task OpenPageAsync(ModRow row)
+    {
+        OpenPage(row);
+        return Task.CompletedTask;
+    }
+
+    // Marks a mod as not managed on Nexus, or changes the page of one that is.
+    public Task MarkOffNexusAsync(ModRow row) => FlowAsync("", async () =>
+    {
+        if (await AskAsync(new OffNexusPrompt(row)) is { } mod) MoveTo(row, mod);
+    });
+
+    public Task MarkOnNexusAsync(ModRow row) => FlowAsync("", () =>
+    {
+        MoveTo(row, null);
+        return Task.CompletedTask;
+    });
+
+    void MoveTo(ModRow row, OffNexusMod? mod)
+    {
+        state!.Update(s => s.WithOffNexus(row.Id, mod));
+        if (mod != null) checks.Remove(row.Id);
+        Show(inventory);
+    }
 
     public Task LinkAsync(ModRow row) => FlowAsync("", () => LinkFlowAsync(row, []));
 

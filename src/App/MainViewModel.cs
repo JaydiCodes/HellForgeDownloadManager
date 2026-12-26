@@ -191,14 +191,20 @@ public sealed partial class MainViewModel : Observable, IDisposable
         var selected = Rows.Where(r => r.IsSelected).Select(r => r.Id).ToHashSet();
         Rows.Clear();
         Problems.Clear();
+        var rows = new List<ModRow>();
         foreach (var mod in read?.Mods ?? [])
         {
             // a check is about the bytes that were installed then
             var check = checks.GetValueOrDefault(mod.Id);
             if (check?.Mapping is { } mapping && mapping.ArchiveSha256 != mod.Identity) checks.Remove(mod.Id);
             var backups = state!.Current.Backups.Count(b => b.ModId == mod.Id && b.Sha256 != mod.ArchiveSha256);
-            Rows.Add(new(this, mod, checks.GetValueOrDefault(mod.Id), backups, state.Current.Mapping(mod.Id)) { IsSelected = selected.Contains(mod.Id) });
+            rows.Add(new(this, mod, checks.GetValueOrDefault(mod.Id), backups, state.Current.Mapping(mod.Id), state.Current.OffNexusMod(mod.Id)) { IsSelected = selected.Contains(mod.Id) });
         }
+        // the mods without a Nexus page come last, under a heading
+        var aside = rows.Where(r => r.BelongsAside).ToList();
+        foreach (var row in aside) row.IsAside = true;
+        if (aside.Count > 0) aside[0].Heading = $"Not managed on Nexus  ·  {Mods(aside.Count)}";
+        foreach (var row in rows.Where(r => !r.IsAside).Concat(aside)) Rows.Add(row);
         foreach (var problem in read?.Problems ?? []) Problems.Add(problem);
         Layout.Invalidate();
         _ = ShowIconsAsync([.. Rows], Installation);
@@ -283,6 +289,7 @@ public sealed partial class MainViewModel : Observable, IDisposable
         foreach (var id in ids) checks.Remove(id);
         foreach (var result in results) checks[result.ModId] = result;
         foreach (var row in Rows.Where(r => ids.Contains(r.Id))) row.Check = checks.GetValueOrDefault(row.Id);
+        Regroup();
         if (results.FirstOrDefault(r => r.Status == CheckStatus.Unavailable) is { } failed) Say("Some mods could not be checked. " + failed.Detail, problem: true);
         else if (services.Nexus.Allowance is { IsLow: true } low)
             Say($"About {low.Left} Nexus requests are left until {low.ResetsAt.ToLocalTime():t}. Other mod managers on your account use them too.");
@@ -292,12 +299,19 @@ public sealed partial class MainViewModel : Observable, IDisposable
     {
         checks[row.Id] = check;
         row.Check = check;
+        Regroup();
         Raise(nameof(Summary));
+    }
+
+    // A check or a link can find a mod's page, or find that it has none.
+    void Regroup()
+    {
+        if (Rows.Any(r => r.IsAside != r.BelongsAside)) Show(inventory);
     }
 
     public void OpenPage(ModRow row)
     {
-        if (row.PageToOpen is { } id) services.Shell.OpenUrl(NexusLinks.Page(id));
+        if (row.PageUrl is { } url) services.Shell.OpenUrl(url);
     }
 
     public void Dispose() => store?.Dispose();

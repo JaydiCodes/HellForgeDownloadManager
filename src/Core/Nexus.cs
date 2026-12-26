@@ -60,6 +60,18 @@ public interface ICredentialStore
     void Delete();
 }
 
+public static class WebLinks
+{
+    // The whole address of a web page, or null for anything else. Browsers may leave out the https:// when copying.
+    public static string? Of(string? text)
+    {
+        var address = text?.Trim() ?? "";
+        if (!address.Contains("://")) address = "https://" + address;
+        return Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            && uri.UserInfo.Length == 0 && uri.Host.Contains('.') ? uri.AbsoluteUri : null;
+    }
+}
+
 public static partial class NexusLinks
 {
     public const string Game = "helldivers2";

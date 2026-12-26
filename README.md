@@ -55,6 +55,22 @@ Select rows as in Windows Explorer. The two buttons then name the selection, suc
 
 To check one mod without selecting it, select **More**, then **Check for updates**.
 
+## Mods that are not on Nexus
+
+Mods without a known Nexus page are listed under **Not managed on Nexus**, at the end of the list. **Check all** still looks
+for them on Nexus. When a check finds a mod's page, or you link it, the mod moves up to the others.
+
+To set a mod aside yourself, so that it is not checked:
+
+1. Select **More** on the mod, then **Not managed on Nexus**.
+2. If the mod has a page elsewhere, paste its address. You can leave this empty.
+3. Select **Move mod**.
+
+**Open page** then opens the address you gave. To undo this, select **More**, then **Check on Nexus again**: an earlier
+Nexus link is kept.
+
+For a mod that is in the section already, the first step is **More**, then **Add page address**. That also stops its checks.
+
 ## What each status asks of you
 
 | Status | What to do |
@@ -65,6 +81,7 @@ To check one mod without selecting it, select **More**, then **Check for updates
 | Not linked | Paste the address of the mod's Nexus page. |
 | New version | Select **Get it**, then install the download with HellForge's **Add mods**. |
 | Manual | The manager can't update this mod. The row says why, and offers **Link page** where that helps. |
+| Not on Nexus | You set this mod aside. Update it yourself, with HellForge's **Add mods**. |
 | Could not check | Nexus did not answer, refused the key or reached its request limit. Nothing is known about updates. |
 
 HellForge keeps cosmetic packs, `.rar` and `.7z` mods as folders, so the manager can't replace, back up or restore them.

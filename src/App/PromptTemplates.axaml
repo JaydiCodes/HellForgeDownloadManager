@@ -72,6 +72,18 @@
     </DockPanel>
   </DataTemplate>
 
+  <DataTemplate x:DataType="app:OffNexusPrompt">
+    <StackPanel Spacing="12" MinWidth="460">
+      <TextBlock TextWrapping="Wrap" Text="The manager doesn't check this mod for updates, and lists it under Not managed on Nexus. If it has a page of its own, paste the address to open it from the list." />
+      <TextBox Text="{Binding Url}" Watermark="Page address (optional)" AutomationProperties.Name="Page address" />
+      <TextBlock Classes="danger" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Content="Cancel" Command="{Binding Cancel}" />
+        <Button Content="{Binding AcceptLabel}" Classes="accent" Command="{Binding Accept}" />
+      </StackPanel>
+    </StackPanel>
+  </DataTemplate>
+
   <DataTemplate x:DataType="app:BrowserPrompt">
     <StackPanel Spacing="12" MinWidth="460">
       <TextBlock Text="{Binding Note}" TextWrapping="Wrap" />

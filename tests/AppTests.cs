@@ -278,10 +278,10 @@ public static class AppTests
         scene.Row("b").IsSelected = true;
         Check.Equal("Check 1 mod", scene.Model.CheckLabel);
         await scene.Model.Check.RunAsync();
-        Check.Equal("Not checked,Update available,Not checked", string.Join(",", scene.Model.Rows.Select(r => r.Status)));
+        Check.Equal("Not checked,Update available,Not checked", string.Join(",", scene.Model.Rows.OrderBy(r => r.Id).Select(r => r.Status)));
         Check.That(scene.Row("b").IsSelected && scene.Model.UpdateLabel == "Update 1 mod", "the selection stays");
         await scene.Row("c").CheckThis.RunAsync();
-        Check.Equal("Not checked,Update available,Update available", string.Join(",", scene.Model.Rows.Select(r => r.Status)));
+        Check.Equal("Not checked,Update available,Update available", string.Join(",", scene.Model.Rows.OrderBy(r => r.Id).Select(r => r.Status)));
 
         scene.Nexus.Premium = true;
         var flow = scene.Model.UpdateSelected.RunAsync();
@@ -306,8 +306,12 @@ public static class AppTests
             await Until(() => !scene.Model.IsBusy && scene.Model.Rows.Count == 5);
             window.CaptureRenderedFrame();
             var (none, ctrl, shift) = (RawInputModifiers.None, RawInputModifiers.Control, RawInputModifiers.Shift);
-            Point At(string id) => window.GetVisualDescendants().OfType<ListBoxItem>().Single(i => ((ModRow)i.DataContext!).Id == id)
-                .TranslatePoint(new Point(300, 25), window)!.Value;
+            // from the bottom, because the first row has the section's heading above it
+            Point At(string id)
+            {
+                var item = window.GetVisualDescendants().OfType<ListBoxItem>().Single(i => ((ModRow)i.DataContext!).Id == id);
+                return item.TranslatePoint(new Point(300, item.Bounds.Height - 25), window)!.Value;
+            }
             void Click(Point at, RawInputModifiers keys) { window.MouseDown(at, MouseButton.Left, keys); window.MouseUp(at, MouseButton.Left, keys); }
             void Drag(Point from, Point to, RawInputModifiers keys)
             {
@@ -374,6 +378,77 @@ public static class AppTests
             window.MouseUp(new Point(300, 478), MouseButton.Left);
             window.Close();
         });
+    }
+
+    [Test]
+    public static async Task AModThatIsNotOnNexusIsSetAsideAndNotChecked()
+    {
+        using var scene = new Scene();
+        scene.Mod("b", 6);
+        await scene.Checked();
+        Check.Equal("2 updates available", scene.Model.Summary);
+        var flow = scene.Model.MarkOffNexusAsync(scene.Row("a"));
+        var ask = await scene.Asks<OffNexusPrompt>();
+        ask.Url = "file:///C:/Windows/notepad.exe";
+        ask.Accept.Execute(null);
+        Check.That(ask.Problem.Length > 0 && !flow.IsCompleted, "only a web address is taken");
+        ask.Url = " example.com/my-mod ";
+        ask.Accept.Execute(null);
+        await flow;
+        Check.Equal("b,a", string.Join(",", scene.Model.Rows.Select(r => r.Id)));
+        Check.Equal("Not managed on Nexus  ·  1 mod", scene.Row("a").Heading);
+        Check.Equal(null, scene.Row("b").Heading);
+        Check.Equal("Not on Nexus", scene.Row("a").Status);
+        Check.Equal("1 update available", scene.Model.Summary);
+        await scene.Row("a").Action.RunAsync();
+        Check.Equal("https://example.com/my-mod", scene.Shell.Opened.Single());
+
+        // its ZIP is new to the manager, so a check that did not leave it out would look it up
+        var zip = Path.Combine(scene.World.Mods, "a 1.0.zip");
+        File.Delete(zip);
+        World.Zip(zip, "a", "1.0", "changed.txt");
+        var lookups = scene.Nexus.Lookups;
+        await scene.Model.Check.RunAsync();
+        Check.Equal(lookups, scene.Nexus.Lookups, "nothing is asked about it");
+        Check.Equal("Not on Nexus", scene.Row("a").Status);
+
+        // saved, and undone with its Nexus link still there
+        scene.Model.Dispose();
+        using var again = new MainViewModel(new(scene.HellForge, scene.Nexus, scene.Credentials, scene.World.Folder, scene.Shell, new FakeDisk(), () => []));
+        await again.StartAsync();
+        Check.Equal("https://example.com/my-mod", again.Rows.Last().PageUrl);
+        await again.MarkOnNexusAsync(again.Rows.Last());
+        Check.That(again.Rows.All(r => r.Heading == null && !r.IsOffNexus), "back in the main list");
+        Check.Equal(NexusLinks.Page(5), again.Rows.Single(r => r.Id == "a").PageUrl);
+    }
+
+    [Test]
+    public static async Task AModWithoutAPageIsSetAsideUntilOneIsFound()
+    {
+        using var scene = new Scene();
+        scene.World.Installed("0-unknown", "1.0");
+        await scene.Checked();
+        Check.Equal("a,0-unknown", string.Join(",", scene.Model.Rows.Select(r => r.Id)));
+        var row = scene.Row("0-unknown");
+        Check.Equal("Not managed on Nexus  ·  1 mod", row.Heading);
+        Check.That(!row.IsOffNexus && row is { Status: "Not linked", ActionLabel: "Link page", MarkLabel: "Add page address" }, "it can still be linked");
+        row.IsSelected = true;
+
+        var zip = Path.Combine(scene.World.Mods, "0-unknown 1.0.zip");
+        scene.Nexus.Publish(9, (90, zip, "1.0"));
+        await scene.Model.Check.RunAsync();
+        Check.Equal("0-unknown,a", string.Join(",", scene.Model.Rows.Select(r => r.Id)), "back in its place once Nexus knows it");
+        Check.That(scene.Model.Rows.All(r => r.Heading == null), "no empty section");
+        Check.That(scene.Row("0-unknown") is { Status: "Current", IsSelected: true }, scene.Row("0-unknown").Status);
+    }
+
+    [Test]
+    public static void OnlyWebAddressesAreModPages()
+    {
+        Check.Equal("https://github.com/a/b", WebLinks.Of(" https://github.com/a/b "));
+        Check.Equal("https://github.com/a/b", WebLinks.Of("github.com/a/b"));
+        foreach (var bad in new[] { null, "", " ", "my mod", "javascript:alert(1)", "file:///C:/x.exe", @"C:\x.exe", "https://user@example.com/", "ms-settings://x.y" })
+            Check.Equal(null, WebLinks.Of(bad), bad ?? "null");
     }
 
     [Test]
@@ -465,6 +540,23 @@ public static class AppTests
         Draw(window, "files");
         scene.Model.Prompt!.Dismiss();
         await flow;
+        flow = scene.Model.MarkOffNexusAsync(scene.Row("a"));
+        var aside = await scene.Asks<OffNexusPrompt>();
+        Draw(window, "off-nexus");
+        aside.Url = "https://example.com/my-mod";
+        aside.Accept.Execute(null);
+        await flow;
+        Aligned(window);
+        Draw(window, "list-off-nexus");
+        // a click on the heading is beside the rows
+        scene.Row("a").IsSelected = true;
+        var heading = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Not managed on Nexus") == true);
+        var at = heading.TranslatePoint(new Point(20, 8), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Check.That(!scene.Row("a").IsSelected, "the heading does not select a row");
+        await scene.Model.MarkOnNexusAsync(scene.Row("a"));
+        await scene.Model.Check.RunAsync();
         flow = scene.Model.Account.RunAsync();
         (await scene.Asks<ApprovalPrompt>()).Approve.Execute(null);
         await flow;
@@ -572,7 +664,7 @@ public static class AppTests
             var menu = (MenuFlyout)button.Flyout!;
             menu.ShowAt(button);
             window.CaptureRenderedFrame();
-            var item = menu.Items.OfType<MenuItem>().Single(i => i.Header is "Open Nexus page");
+            var item = menu.Items.OfType<MenuItem>().Single(i => i.Header is "Open Nexus page" or "Open mod page");
             found.Add($"{((ModRow)button.DataContext!).Id}:{item.IsEffectivelyEnabled}");
             menu.Hide();
         }

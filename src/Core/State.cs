@@ -11,6 +11,9 @@ public sealed record ModMapping(string ModId, string ArchiveSha256, string Manif
         new(id, sha256, manifestVersion, NexusLinks.Game, nexusModId, file.FileId, file.Name, file.Version);
 }
 
+// A mod the player gets somewhere else than Nexus: it is never checked. Url: its own page, when it has one.
+public sealed record OffNexusMod(string ModId, string? Url);
+
 public sealed record Backup(string ModId, string Sha256, string Version, string File, DateTime SavedUtc, ModMapping? Mapping);
 
 public enum OperationKind { Update, Restore }
@@ -23,6 +26,7 @@ public sealed record InstallState(string Installation)
 {
     public int Format { get; init; } = 1;
     public IReadOnlyList<ModMapping> Mappings { get; init; } = [];
+    public IReadOnlyList<OffNexusMod> OffNexus { get; init; } = [];
     public IReadOnlyList<Backup> Backups { get; init; } = [];
     public PendingOperation? Pending { get; init; }
     // The list read last, shown while a session keeps it from being read again.
@@ -32,6 +36,12 @@ public sealed record InstallState(string Installation)
 
     public InstallState WithMapping(string id, ModMapping? mapping) =>
         this with { Mappings = [.. Mappings.Where(m => m.ModId != id), .. mapping == null ? Array.Empty<ModMapping>() : [mapping]] };
+
+    public OffNexusMod? OffNexusMod(string id) => OffNexus.FirstOrDefault(m => m.ModId == id);
+
+    // The Nexus link stays saved, for when the mod goes back to the main list.
+    public InstallState WithOffNexus(string id, OffNexusMod? mod) =>
+        this with { OffNexus = [.. OffNexus.Where(m => m.ModId != id), .. mod == null ? Array.Empty<OffNexusMod>() : [mod]] };
 }
 
 // One installation's saved state and private folders.

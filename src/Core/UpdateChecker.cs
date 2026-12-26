@@ -14,14 +14,15 @@ public sealed record CheckResult(string ModId, CheckStatus Status, string Detail
 
 public sealed class UpdateChecker(INexusClient nexus, StateSession state)
 {
-    // One check of the list: the mods that can be replaced, and the folder mods the player linked. Each Nexus page is read once, and a lost sign-in or a spent rate limit ends the requests.
+    // One check of the list: the mods that can be replaced, and the folder mods the player linked, without those marked as not on Nexus. Each Nexus page is read once, and a lost sign-in or a spent rate limit ends the requests.
     public async Task<IReadOnlyList<CheckResult>> CheckAsync(IEnumerable<InstalledMod> mods, IProgress<string>? progress = null,
         CancellationToken cancel = default)
     {
         var pages = new Dictionary<long, NexusPage>();
         var results = new List<CheckResult>();
         NexusException? stopped = null;
-        foreach (var mod in mods.Where(m => m.CanReplace || m.CanWatch && state.Current.Mapping(m.Id) != null))
+        foreach (var mod in mods.Where(m => state.Current.OffNexusMod(m.Id) == null &&
+            (m.CanReplace || m.CanWatch && state.Current.Mapping(m.Id) != null)))
         {
             cancel.ThrowIfCancellationRequested();
             if (stopped != null)

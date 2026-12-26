@@ -42,7 +42,7 @@
               <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
               <Setter Property="Template">
                 <ControlTemplate>
-                  <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Background="Transparent" />
+                  <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
                 </ControlTemplate>
               </Setter>
             </ControlTheme>
@@ -50,50 +50,57 @@
           <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="app:ModRow">
-              <Border Classes="card" Padding="12,10">
-                <DockPanel>
-                  <Panel DockPanel.Dock="Right" Width="72">
-                    <Button Content="More" VerticalAlignment="Center" HorizontalAlignment="Right" IsVisible="{Binding CanLink}">
-                      <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
-                          <MenuItem Header="Check for updates" Command="{Binding CheckThis}" />
-                          <MenuItem Header="Restore previous version" Command="{Binding Restore}" />
-                          <MenuItem Header="Change Nexus link" Command="{Binding Relink}" />
-                          <MenuItem Header="Open Nexus page" Command="{Binding OpenPage}" />
-                        </MenuFlyout>
-                      </Button.Flyout>
-                    </Button>
-                  </Panel>
-                  <Panel DockPanel.Dock="Right" Width="110">
-                    <Button Content="{Binding ActionLabel}" Command="{Binding Action}" IsVisible="{Binding HasAction}" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                  </Panel>
-                  <StackPanel Orientation="Horizontal">
-                    <Panel Width="32">
-                      <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center"
-                                MinWidth="0" AutomationProperties.Name="{Binding Name}" />
+              <StackPanel>
+                <!-- not part of the row: a click on it is one beside the rows -->
+                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="0,14,0,8" IsHitTestVisible="False"
+                           IsVisible="{Binding Heading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Border Classes="card" Padding="12,10">
+                  <DockPanel>
+                    <Panel DockPanel.Dock="Right" Width="72">
+                      <Button Content="More" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Check for updates" Command="{Binding CheckThis}" IsVisible="{Binding !IsOffNexus}" />
+                            <MenuItem Header="Restore previous version" Command="{Binding Restore}" />
+                            <MenuItem Header="Change Nexus link" Command="{Binding Relink}" IsVisible="{Binding !IsOffNexus}" />
+                            <MenuItem Header="{Binding OpenPageLabel}" Command="{Binding OpenPage}" />
+                            <MenuItem Header="{Binding MarkLabel}" Command="{Binding MarkOffNexus}" />
+                            <MenuItem Header="Check on Nexus again" Command="{Binding MarkOnNexus}" IsVisible="{Binding IsOffNexus}" />
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
                     </Panel>
-                    <Panel Width="44">
-                      <Image Source="{Binding Icon}" Width="32" Height="32" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    <Panel DockPanel.Dock="Right" Width="110">
+                      <Button Content="{Binding ActionLabel}" Command="{Binding Action}" IsVisible="{Binding HasAction}" VerticalAlignment="Center" HorizontalAlignment="Right" />
                     </Panel>
-                    <StackPanel Classes="cell" Width="{Binding Layout.Mod.Width}">
-                      <TextBlock Classes="wrap" Text="{Binding Name}" FontWeight="SemiBold" ToolTip.Tip="{Binding Name}" />
-                      <TextBlock Classes="muted" Text="{Binding Subtitle}" ToolTip.Tip="{Binding Source}" />
+                    <StackPanel Orientation="Horizontal">
+                      <Panel Width="32">
+                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center"
+                                  MinWidth="0" AutomationProperties.Name="{Binding Name}" />
+                      </Panel>
+                      <Panel Width="44">
+                        <Image Source="{Binding Icon}" Width="32" Height="32" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                      </Panel>
+                      <StackPanel Classes="cell" Width="{Binding Layout.Mod.Width}">
+                        <TextBlock Classes="wrap" Text="{Binding Name}" FontWeight="SemiBold" ToolTip.Tip="{Binding Name}" />
+                        <TextBlock Classes="muted" Text="{Binding Subtitle}" ToolTip.Tip="{Binding Source}" />
+                      </StackPanel>
+                      <StackPanel Classes="cell" Width="{Binding Layout.Installed.Width}">
+                        <TextBlock Text="{Binding Installed}" ToolTip.Tip="{Binding Installed}" />
+                      </StackPanel>
+                      <StackPanel Classes="cell" Width="{Binding Layout.Available.Width}">
+                        <TextBlock Classes="gold" Text="{Binding Available}" ToolTip.Tip="{Binding Available}" IsVisible="{Binding HasNews}" />
+                      </StackPanel>
+                      <StackPanel Classes="cell" Width="{Binding Layout.Status.Width}">
+                        <TextBlock Text="{Binding Status}" Classes.gold="{Binding HasNews}" ToolTip.Tip="{Binding Status}" />
+                      </StackPanel>
+                      <StackPanel Classes="cell" Width="{Binding Layout.Details.Width}">
+                        <TextBlock Classes="muted wrap" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
+                      </StackPanel>
                     </StackPanel>
-                    <StackPanel Classes="cell" Width="{Binding Layout.Installed.Width}">
-                      <TextBlock Text="{Binding Installed}" ToolTip.Tip="{Binding Installed}" />
-                    </StackPanel>
-                    <StackPanel Classes="cell" Width="{Binding Layout.Available.Width}">
-                      <TextBlock Classes="gold" Text="{Binding Available}" ToolTip.Tip="{Binding Available}" IsVisible="{Binding HasNews}" />
-                    </StackPanel>
-                    <StackPanel Classes="cell" Width="{Binding Layout.Status.Width}">
-                      <TextBlock Text="{Binding Status}" Classes.gold="{Binding HasNews}" ToolTip.Tip="{Binding Status}" />
-                    </StackPanel>
-                    <StackPanel Classes="cell" Width="{Binding Layout.Details.Width}">
-                      <TextBlock Classes="muted wrap" Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
-                    </StackPanel>
-                  </StackPanel>
-                </DockPanel>
-              </Border>
+                  </DockPanel>
+                </Border>
+              </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
