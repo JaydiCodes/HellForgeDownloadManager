@@ -26,7 +26,7 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && OperatingSystem.IsWindows())
         {
-            var folder = new ManagerFolder(ManagerFolder.Default);
+            var folder = ManagerFolder.Default();
             var log = new AppLog(Path.Combine(folder.Root, "manager.log"));
             var credentials = new WindowsCredentialStore();
             var version = typeof(App).Assembly.GetName().Version!.ToString(3);

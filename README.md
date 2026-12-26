@@ -7,6 +7,30 @@ HellForge still handles activation, load order, building and playing.
 
 This is a fan-made tool, not an official [HellForge](https://github.com/SkyeShade/HellForge) or Nexus Mods product.
 
+## Verify your download
+
+Files on the [Releases](https://github.com/JaydiCodes/HellForgeDownloadManager/releases) page are built by GitHub from the
+source in this repository, not on someone's PC. You can check that yours is one of them:
+
+- **Origin:** with the [GitHub CLI](https://cli.github.com), run this on the ZIP or the EXE inside it. It fails if the file
+  was changed after GitHub built it.
+
+  ```text
+  gh attestation verify HellForgeDownloadManager-<version>.zip --repo JaydiCodes/HellForgeDownloadManager
+  ```
+
+- **Hash:** run this in PowerShell and compare the result with the SHA-256 in the release notes.
+
+  ```text
+  Get-FileHash HellForgeDownloadManager-<version>.zip
+  ```
+
+- **Virus scan:** follow the VirusTotal links in the release notes, or search for the hash on
+  [VirusTotal](https://www.virustotal.com).
+
+[CodeQL](https://github.com/JaydiCodes/HellForgeDownloadManager/actions/workflows/codeql.yml) also checks the source for
+known kinds of security flaws. These checks are evidence, not a guarantee that the app is free of faults.
+
 ## Update your mods
 
 1. Start `HellForgeDownloadManager.exe` and choose your HellForge folder.
@@ -70,7 +94,7 @@ Nothing is deleted automatically. To free space, select **Delete** on a version 
 
 ## Where files are kept
 
-Everything is in `%LocalAppData%\<username>\HellForgeDownloadManager`, separate for each installation: links, backups and
+Everything is in `%LocalAppData%\JDHDM\HellForgeDownloadManager`, separate for each installation: links, backups and
 the log. The log leaves out keys and signed download links.
 
 Earlier versions are in `installations\<installation>\backups\<mod>`, as the original ZIPs. **Open folder** on the
@@ -86,6 +110,14 @@ powershell -ExecutionPolicy Bypass -File Build-Exe.ps1
 
 Personal API keys are for private testing.
 [API policy](https://help.nexusmods.com/article/114-api-acceptable-use-policy) asks.
+
+## Make a release
+
+1. Set `Version` in `Directory.Build.props`, then commit and push it.
+2. Push a tag with the same version, such as `git tag v0.1.0` and `git push origin v0.1.0`.
+3. When the [Release workflow](.github/workflows/release.yml) is done, download the ZIP from the draft release and try it.
+4. Upload the ZIP and its EXE to VirusTotal, so that the links in the release notes work. Look into anything it reports.
+5. Publish the draft. Share that same ZIP elsewhere, such as on Nexus Mods: a ZIP you build yourself won't verify.
 
 ## Licence
 

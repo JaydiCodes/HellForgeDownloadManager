@@ -1,0 +1,85 @@
+# Builds the ZIP to share on GitHub's own computers, so that anyone can check that it came from this source.
+#   Push a tag such as v0.1.0 to get a draft release. Run it by hand to try the build without making a release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write           # make the draft release
+      id-token: write           # sign the attestation
+      attestations: write       # store the attestation
+      artifact-metadata: write
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      # Actions are pinned to a commit, because a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check that the tag names the app's version
+        if: github.ref_type == 'tag'
+        run: |
+          $version = ([xml](Get-Content -Raw Directory.Build.props)).SelectSingleNode('//Version').InnerText
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but Directory.Build.props says $version." }
+
+      - name: Test and build
+        run: .\Build-Exe.ps1 -Zip
+
+      # GitHub changes spaces in the names of release files, so the ZIP gets a name without them.
+      - name: Collect the files and their hashes
+        run: |
+          $version = ([xml](Get-Content -Raw Directory.Build.props)).SelectSingleNode('//Version').InnerText
+          $zip = "HellForgeDownloadManager-$version.zip"
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item "bin\HellForge Download Manager $version.zip" "release\$zip"
+          $zipHash = (Get-FileHash "release\$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeHash = (Get-FileHash bin\HellForgeDownloadManager.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD\release\SHA256SUMS.txt", "$zipHash  $zip`n$exeHash  HellForgeDownloadManager.exe`n")
+          $notes = @(
+              "Built on GitHub from the public source. [Verify your download](https://github.com/$env:GITHUB_REPOSITORY#verify-your-download)."
+              ''
+              '| File | SHA-256 | Scan |'
+              '|---|---|---|'
+              "| ``$zip`` | ``$zipHash`` | [VirusTotal](https://www.virustotal.com/gui/file/$zipHash) |"
+              "| ``HellForgeDownloadManager.exe`` (in the ZIP) | ``$exeHash`` | [VirusTotal](https://www.virustotal.com/gui/file/$exeHash) |"
+          ) -join "`n"
+          [IO.File]::WriteAllText("$PWD\notes.md", $notes)
+          Get-Content release\SHA256SUMS.txt
+
+      - name: Attest that this workflow built the files
+        if: github.ref_type == 'tag'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release/*.zip
+            bin/HellForgeDownloadManager.exe
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+
+      # A draft, so that the files can be scanned and tried before players see them.
+      - name: Make the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = (Get-ChildItem release -File).FullName
+          gh release create $env:GITHUB_REF_NAME $files --repo $env:GITHUB_REPOSITORY --draft --verify-tag --title $env:GITHUB_REF_NAME --notes-file notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'The draft release could not be made.' }

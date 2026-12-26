@@ -32,7 +32,27 @@ public sealed class ManagerFolder(string root)
 {
     public sealed record Settings(string? Installation);
 
-    public static string Default => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JedsDead", "HellForgeDownloadManager");
+    public static ManagerFolder Default()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return MovedFrom(Path.Combine(local, "JedsDead", "HellForgeDownloadManager"), Path.Combine(local, "JDHDM", "HellForgeDownloadManager"));
+    }
+
+    // Early builds used the old folder. It moves whole or not at all; while something holds it open, it stays in use.
+    public static ManagerFolder MovedFrom(string old, string current)
+    {
+        if (Directory.Exists(current) || !Directory.Exists(old)) return new(current);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(current)!);
+            Directory.Move(old, current);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(old); }
+        try { Directory.Delete(Path.GetDirectoryName(old)!); } // only when it is empty
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        return new(current);
+    }
+
     public string Root => root;
     string SettingsFile => Path.Combine(root, "settings.json");
 
@@ -85,8 +105,24 @@ public sealed class JsonStateStore : IStateStore, IDisposable
         try { state = JsonFile.Read<InstallState>(StateFile); }
         catch (JsonException error) { throw new StateException($"The manager's saved state is damaged. Move {StateFile} away to start again; backups are in {BackupFolder}.", error); }
         if (state == null) return new(installation);
-        return state.Format == 1 ? state with { Installation = installation }
+        return state.Format == 1 ? Here(state with { Installation = installation })
             : throw new StateException("The saved state is from a newer Download Manager. Update the manager.");
+    }
+
+    // Saved paths are absolute, so they are pointed at this folder again after it has moved.
+    InstallState Here(InstallState state) => state with
+    {
+        Backups = [.. state.Backups.Select(b => b with { File = Here(b.File) })],
+        Pending = state.Pending is { } pending
+            ? pending with { BackupFile = Here(pending.BackupFile), StagedFile = pending.StagedFile is { } staged ? Here(staged) : null }
+            : null,
+    };
+
+    string Here(string file)
+    {
+        var own = Path.Combine("installations", Path.GetFileName(folder)) + Path.DirectorySeparatorChar;
+        var at = file.LastIndexOf(Path.DirectorySeparatorChar + own, StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? file : Path.Combine(folder, file[(at + 1 + own.Length)..]);
     }
 
     public void Save(InstallState state) => JsonFile.Write(StateFile, state);

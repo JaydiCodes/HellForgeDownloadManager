@@ -6,3 +6,5 @@
 # credentials never belong here
 .env
 *.key
+# local planning notes
+/plans/

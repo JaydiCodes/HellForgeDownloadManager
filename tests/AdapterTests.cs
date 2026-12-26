@@ -236,6 +236,44 @@ public static class AdapterTests
     }
 
     [Test]
+    public static void TheOldFolderMovesWithItsBackups()
+    {
+        using var world = new World();
+        var (old, current) = (Path.Combine(world.Root, "Old", "Manager"), Path.Combine(world.Root, "New", "Manager"));
+        Check.Equal(current, ManagerFolder.MovedFrom(old, current).Root, "a first start");
+        var folder = new ManagerFolder(old) { LastInstallation = world.Install };
+        using (var store = folder.Open(world.Install))
+        {
+            var backup = Path.Combine(store.BackupFolder, "a", "1.zip");
+            var staged = Path.Combine(store.StagingFolder, "b", "2.zip");
+            foreach (var file in new[] { backup, staged })
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "saved");
+            }
+            store.Save(store.Load() with
+            {
+                Backups = [new("a", "sha", "1", backup, DateTime.UtcNow, null)],
+                Pending = new("a", "A", OperationKind.Update, "sha", "new", "1", "2", backup, staged, null, null, DateTime.UtcNow),
+            });
+            Check.Equal(old, ManagerFolder.MovedFrom(old, current).Root, "a folder in use stays");
+            Check.That(File.Exists(backup) && !Directory.Exists(current), "nothing moved while in use");
+        }
+
+        var moved = ManagerFolder.MovedFrom(old, current);
+        Check.Equal(current, moved.Root);
+        Check.Equal(world.Install, moved.LastInstallation);
+        Check.That(!Directory.Exists(Path.Combine(world.Root, "Old")), "the empty old folder is gone");
+        using (var store = moved.Open(world.Install))
+        {
+            var state = store.Load();
+            foreach (var file in new[] { state.Backups.Single().File, state.Pending!.BackupFile, state.Pending.StagedFile! })
+                Check.That(file.StartsWith(current) && File.Exists(file), "found after the move: " + file);
+        }
+        Check.Equal(current, ManagerFolder.MovedFrom(old, current).Root, "a later start");
+    }
+
+    [Test]
     public static async Task AnInstallationIsFoundAndChecked()
     {
         using var world = new World();

@@ -23,7 +23,7 @@ Follow the [design](DESIGN.md) and the [HellForge CLI contract](https://github.c
 - [x] Run CLI commands with separate arguments and capture JSON, exit code and standard error. Handle missing commands, malformed output and paths containing spaces or apostrophes.
 - [x] Check session state before refreshing. The [mods command](https://github.com/SkyeShade/HellForge/blob/main/src/HellForge.Cli/Launch.cs) can process dropped archives. Defer refresh and installation during play.
 - [x] Read `mods[]` and `problems[]`. Show ID, name, version, source URL, archive and eligibility. Allow replacement only for removable, supported gameplay ZIPs with an unambiguous ID.
-- [x] Store mappings, staged files and backups under `%LocalAppData%\JedsDead\HellForgeDownloadManager`, isolated by installation. Write JSON through a temporary file and atomic replacement.
+- [x] Store mappings, staged files and backups under `%LocalAppData%\JDHDM\HellForgeDownloadManager`, isolated by installation. Write JSON through a temporary file and atomic replacement.
 
 **Exit when** a user can select a custom installation, restart and see the correct inventory offline. Folder mods, bundled mods, cosmetic packs and conflicting entries must explain why they need manual handling.
 

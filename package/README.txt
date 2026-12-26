@@ -48,7 +48,7 @@ REMOVE IT
 1. Select Nexus account, then Disconnect. This removes your API key.
 2. Close the app and delete its folder.
 3. To delete the saved versions and links too, delete
-   %LocalAppData%\JedsDead\HellForgeDownloadManager
+   %LocalAppData%\JDHDM\HellForgeDownloadManager
 
 Your installed mods stay as they are.
 
